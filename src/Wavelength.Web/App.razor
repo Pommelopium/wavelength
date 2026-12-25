@@ -1,0 +1,57 @@
+@inherits StudioComponent
+
+<div class="app" data-pane="@_pane">
+    <header>
+        <h1>Audio Waveform Designer</h1>
+        <p>Deine Aufnahmen bleiben auf diesem Gerät.</p>
+    </header>
+
+    <aside class="left" aria-label="Aufnahmen und Stil">
+        <div class="pane pane-audio"><ClipLibrary /></div>
+        <div class="pane pane-style"><StylePicker /></div>
+    </aside>
+
+    <main>
+        @if (State.BusyMessage is not null)
+        {
+            <p class="notice" role="status">@State.BusyMessage</p>
+        }
+        @if (State.Errors.Count > 0)
+        {
+            <div class="notice is-error" role="alert">
+                <div>
+                    @foreach (var error in State.Errors)
+                    {
+                        <p>@error</p>
+                    }
+                </div>
+                <button type="button" class="icon" aria-label="Meldung schließen" @onclick="State.DismissErrors">×</button>
+            </div>
+        }
+        <Preview />
+    </main>
+
+    <nav aria-label="Bereiche">
+        @foreach (var (id, text) in Panes)
+        {
+            <button type="button" aria-pressed="@(id == _pane ? "true" : "false")" @onclick="() => _pane = id">@text</button>
+        }
+    </nav>
+
+    <aside class="right pane pane-design" aria-label="Gestaltung">
+        <TattooPanel />
+        <DesignPanel />
+    </aside>
+
+    <footer class="pane pane-export"><ExportBar /></footer>
+</div>
+
+@code {
+    // Auf kleinen Bildschirmen ist unter der Vorschau immer nur ein Bereich sichtbar.
+    private static readonly (string Id, string Text)[] Panes =
+    [
+        ("audio", "Aufnahmen"), ("style", "Stil"), ("design", "Gestaltung"), ("export", "Export"),
+    ];
+
+    private string _pane = "audio";
+}

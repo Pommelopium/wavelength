@@ -1,0 +1,155 @@
+@using System.Text.Json
+@inherits StudioComponent
+
+<section class="preview" aria-label="Vorschau">
+    <div class="toolbar">
+        <ChoiceField TValue="string" Label="Vorschau-Untergrund" HideLabel="true" Options="Backdrops" @bind-Value="_backdrop" />
+        <label class="check"><input type="checkbox" @bind="_showGrid" /> Raster</label>
+        <div class="buttons">
+            <button type="button" class="quiet" aria-pressed="@(Settings.FlipHorizontal ? "true" : "false")"
+                    @onclick="() => State.Update(s => s with { FlipHorizontal = !s.FlipHorizontal })">⇄ Horizontal spiegeln</button>
+            <button type="button" class="quiet" aria-pressed="@(Settings.FlipVertical ? "true" : "false")"
+                    @onclick="() => State.Update(s => s with { FlipVertical = !s.FlipVertical })">⇅ Vertikal spiegeln</button>
+        </div>
+    </div>
+
+    <div class="stage backdrop-@_backdrop" id="stage">
+        @if (State.Result is null)
+        {
+            <FileDrop Id="datei-vorschau" Large="true" />
+        }
+        else
+        {
+            <div class="sheet" style="width:@Texts.Html(SheetWidth)px;height:@Texts.Html(SheetHeight)px">
+                <canvas id="preview-canvas" role="img" aria-label="Wellenform im Stil @Texts.Name(Settings.Style)"></canvas>
+                @if (_showGrid)
+                {
+                    <div class="grid" style="background-size:@Texts.Html(GridSize)px @Texts.Html(GridSize)px"></div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="toolbar">
+        <div class="zoom">
+            <button type="button" class="icon" aria-label="Verkleinern" @onclick="() => SetZoom(_zoom / 1.25)">−</button>
+            <input type="range" min="25" max="@MaxZoom" step="1" value="@Texts.Html(_zoom)" aria-label="Zoom" @oninput="OnZoomInput" />
+            <button type="button" class="icon" aria-label="Vergrößern" @onclick="() => SetZoom(_zoom * 1.25)">+</button>
+            <output>@Texts.Percent(_zoom)</output>
+            <button type="button" class="quiet" @onclick="() => SetZoom(100)">Einpassen</button>
+            @if (Settings.Tattoo.Enabled)
+            {
+                <button type="button" class="quiet" @onclick="ShowRealSize">Originalgröße</button>
+            }
+        </div>
+        <span class="dimensions">@Dimensions</span>
+    </div>
+
+    @if (Settings.Tattoo.Enabled && _calibrate)
+    {
+        <div class="calibration">
+            <div class="ruler" style="width:@Texts.Html(50 * _pixelsPerMm)px">50 mm</div>
+            <RangeField Label="Bildschirm abgleichen: Balken mit einem Lineal auf 50 mm einstellen" Min="2" Max="10" Step="0.02"
+                        Value="_pixelsPerMm" ValueChanged="Calibrate" Format="@(value => $"{value:0.00} px/mm")" />
+        </div>
+    }
+</section>
+
+@code {
+    private const double MaxZoom = 800;
+    private const double StagePadding = 24;
+
+    private static readonly (string, string)[] Backdrops = [("light", "Hell"), ("dark", "Dunkel"), ("checker", "Transparenz")];
+
+    private string _backdrop = "light";
+    private bool _showGrid;
+    private bool _calibrate;
+    private double _zoom = 100;
+    private double _stageWidth = 600;
+    private double _stageHeight = 400;
+
+    // CSS definiert 96 Pixel je Zoll; wegen abweichender Bildschirme lässt sich der Wert abgleichen.
+    private double _pixelsPerMm = 96 / 25.4;
+    private (WaveformScene? Scene, double Width) _drawn;
+
+    private DesignSettings Settings => State.Settings;
+
+    private double FitWidth
+    {
+        get
+        {
+            var ratio = DesignSettings.CanvasWidth / Settings.CanvasHeight;
+            return Math.Max(40, Math.Min(_stageWidth - 2 * StagePadding, (_stageHeight - 2 * StagePadding) * ratio));
+        }
+    }
+
+    private double SheetWidth => FitWidth * _zoom / 100;
+
+    private double SheetHeight => SheetWidth * Settings.CanvasHeight / DesignSettings.CanvasWidth;
+
+    /// <summary>Tattoo-Modus: 10-mm-Raster, sonst zehn Felder über die Bildbreite.</summary>
+    private double GridSize => Settings.Tattoo.Enabled ? SheetWidth / Settings.Tattoo.WidthMm * 10 : SheetWidth / 10;
+
+    private string Dimensions
+    {
+        get
+        {
+            var pixels = $"{State.ExportWidth} × {State.ExportHeight} px";
+            return Settings.Tattoo.Enabled
+                ? $"{Settings.Tattoo.WidthMm:0} × {Settings.Tattoo.WidthMm / 1000 * Settings.CanvasHeight:0} mm · {pixels}"
+                : pixels;
+        }
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Browser.ObserveSize("stage", (width, height) =>
+            {
+                _stageWidth = width;
+                _stageHeight = height;
+                StateHasChanged();
+            });
+        }
+
+        var scene = State.Result?.Scene;
+        if (scene is null)
+        {
+            _drawn = default;
+            return;
+        }
+
+        if (!ReferenceEquals(_drawn.Scene, scene) || Math.Abs(_drawn.Width - SheetWidth) > 0.01)
+        {
+            _drawn = (scene, SheetWidth);
+            Browser.DrawPreview("preview-canvas", JsonSerializer.Serialize(scene, SceneJsonContext.Default.WaveformScene), SheetWidth);
+        }
+    }
+
+    private void OnZoomInput(ChangeEventArgs args)
+    {
+        if (Texts.TryParseHtml(args.Value, out var value))
+        {
+            SetZoom(value);
+        }
+    }
+
+    private void SetZoom(double value)
+    {
+        _zoom = Math.Clamp(value, 5, MaxZoom);
+        _calibrate = false;
+    }
+
+    private void ShowRealSize()
+    {
+        SetZoom(Settings.Tattoo.WidthMm * _pixelsPerMm / FitWidth * 100);
+        _calibrate = true;
+    }
+
+    private void Calibrate(double value)
+    {
+        _pixelsPerMm = value;
+        ShowRealSize();
+    }
+}

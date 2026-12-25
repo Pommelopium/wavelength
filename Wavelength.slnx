@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Wavelength.Core/Wavelength.Core.csproj" />
+    <Project Path="src/Wavelength.Web/Wavelength.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Wavelength.Core.Tests/Wavelength.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,124 @@
+@inherits StudioComponent
+
+<section class="panel">
+    <h2>Farben</h2>
+    @if (Tattoo)
+    {
+        <p class="hint">Im Tattoo-Modus immer Schwarz auf transparentem Grund.</p>
+    }
+    <ColorField Label="Wellenform" Disabled="Tattoo" Value="Settings.Color" ValueChanged="value => State.Update(s => s with { Color = value })" />
+    <ChoiceField TValue="BackgroundMode" Label="Hintergrund" Disabled="Tattoo" Options="Backgrounds" Value="Settings.Background"
+                 ValueChanged="value => State.Update(s => s with { Background = value })" />
+    @if (Settings.Background == BackgroundMode.Custom)
+    {
+        <ColorField Label="Eigene Hintergrundfarbe" Disabled="Tattoo" Value="Settings.CustomBackground"
+                    ValueChanged="value => State.Update(s => s with { CustomBackground = value })" />
+    }
+</section>
+
+<section class="panel">
+    <div class="panel-head">
+        <h2>Form</h2>
+        <button type="button" class="link" @onclick="State.ResetStyle">Zurücksetzen</button>
+    </div>
+    @if (Style != WaveformStyle.Bars || Settings.ShowBaseline)
+    {
+        <RangeField Label="Linienstärke" Min="0.5" Max="20" Step="0.1" Format="FormatLength" Value="Settings.LineWidth"
+                    ValueChanged="value => State.Update(s => s with { LineWidth = value })" />
+    }
+    <RangeField Label="Amplitudenhöhe" Min="5" Value="Settings.AmplitudePercent"
+                ValueChanged="value => State.Update(s => s with { AmplitudePercent = value })" />
+    @if (Style == WaveformStyle.Bars)
+    {
+        <RangeField Label="Balkenbreite" Min="1" Max="50" Step="0.5" Format="FormatLength" Value="Settings.BarWidth"
+                    ValueChanged="value => State.Update(s => s with { BarWidth = value })" />
+        <RangeField Label="Balkenabstand" Min="1" Max="50" Step="0.5" Format="FormatLength" Value="Settings.BarGap"
+                    ValueChanged="value => State.Update(s => s with { BarGap = value })" />
+    }
+    else
+    {
+        <RangeField Label="Detailgrad" Min="10" Max="800" Step="2" Format="@(value => $"{value:0} Amplituden")" Value="Settings.Detail"
+                    ValueChanged="value => State.Update(s => s with { Detail = (int)value })" />
+    }
+    <RangeField Label="Glättung" Value="Settings.SmoothingPercent"
+                ValueChanged="value => State.Update(s => s with { SmoothingPercent = value })" />
+    @if (State.Result is not null)
+    {
+        <p class="hint">Dargestellt werden @State.Result.PointCount Amplituden@(Style == WaveformStyle.Bars ? ", abhängig von Breite und Abstand." : ".")</p>
+    }
+
+    @if (Style == WaveformStyle.Radial)
+    {
+        <RangeField Label="Innenradius" Min="10" Max="90" Value="Settings.InnerRadiusPercent"
+                    ValueChanged="value => State.Update(s => s with { InnerRadiusPercent = value })" />
+        <ChoiceField TValue="RadialDirection" Label="Ausschläge zeigen" Options="Directions" Value="Settings.RadialDirection"
+                     ValueChanged="value => State.Update(s => s with { RadialDirection = value })" />
+        <RangeField Label="Öffnung zwischen Anfang und Ende" Max="180" Format="@(value => $"{value:0}°")" Value="Settings.RadialGapDegrees"
+                    ValueChanged="value => State.Update(s => s with { RadialGapDegrees = value })" />
+    }
+    else if (Style != WaveformStyle.SingleSided)
+    {
+        <ChoiceField TValue="SymmetryMode" Label="Symmetrie" Options="Symmetries" Value="Settings.Symmetry"
+                     ValueChanged="value => State.Update(s => s with { Symmetry = value })" />
+    }
+
+    @if (Style is WaveformStyle.Classic or WaveformStyle.Organic or WaveformStyle.SingleSided)
+    {
+        <ToggleField Label="Fläche füllen" Value="Settings.Filled" ValueChanged="value => State.Update(s => s with { Filled = value })" />
+    }
+    else
+    {
+        <ToggleField Label="Abgerundete Enden" Value="Settings.RoundCaps" ValueChanged="value => State.Update(s => s with { RoundCaps = value })" />
+    }
+    <ToggleField Label="@(Style == WaveformStyle.Radial ? "Grundkreis anzeigen" : "Grundlinie anzeigen")" Value="Settings.ShowBaseline"
+                 ValueChanged="value => State.Update(s => s with { ShowBaseline = value })" />
+</section>
+
+<section class="panel">
+    <h2>Bildformat</h2>
+    <ChoiceField TValue="double" Label="Seitenverhältnis" Options="Ratios" Value="Settings.AspectRatio"
+                 ValueChanged="value => State.Update(s => s with { AspectRatio = value })" />
+    <RangeField Label="Frei wählen" Min="0.5" Max="10" Step="0.1" Format="@(value => $"{value:0.0} : 1")" Value="Settings.AspectRatio"
+                ValueChanged="value => State.Update(s => s with { AspectRatio = value })" />
+</section>
+
+@code {
+    private static readonly (BackgroundMode, string)[] Backgrounds =
+    [
+        (BackgroundMode.White, "Weiß"),
+        (BackgroundMode.Black, "Schwarz"),
+        (BackgroundMode.Custom, "Eigene"),
+        (BackgroundMode.Transparent, "Transparent"),
+    ];
+
+    private static readonly (SymmetryMode, string)[] Symmetries =
+    [
+        (SymmetryMode.Mirrored, "Gespiegelt"),
+        (SymmetryMode.Natural, "Wie gemessen"),
+        (SymmetryMode.UpperOnly, "Nur oben"),
+        (SymmetryMode.LowerOnly, "Nur unten"),
+    ];
+
+    private static readonly (RadialDirection, string)[] Directions =
+    [
+        (RadialDirection.Outward, "Außen"),
+        (RadialDirection.Inward, "Innen"),
+        (RadialDirection.Both, "Beides"),
+    ];
+
+    private static readonly (double, string)[] Ratios =
+    [
+        (1, "1:1"), (1.5, "3:2"), (2, "2:1"), (3, "3:1"), (5, "5:1"), (8, "8:1"),
+    ];
+
+    private DesignSettings Settings => State.Settings;
+
+    private WaveformStyle Style => State.Settings.Style;
+
+    private bool Tattoo => State.Settings.Tattoo.Enabled;
+
+    private string FormatLength(double value)
+    {
+        return Tattoo ? Texts.Millimeters(value / Settings.Tattoo.UnitsPerMm) : Texts.Number(value);
+    }
+}

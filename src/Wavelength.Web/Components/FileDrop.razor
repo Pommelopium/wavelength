@@ -1,0 +1,29 @@
+@inherits StudioComponent
+
+@* Das unsichtbare Dateifeld liegt über der ganzen Fläche und nimmt Klick wie auch Drag & Drop entgegen. *@
+<div class="drop @(_dragging ? "is-dragging" : null) @(Large ? "drop-large" : null)">
+    <strong>@(State.Clips.Count == 0 ? "Aufnahme hierher ziehen" : "Weitere Aufnahme hinzufügen")</strong>
+    <span>oder Datei auswählen · MP3, WAV, OGG, M4A</span>
+    <input id="@Id" type="file" multiple accept="audio/*,.mp3,.wav,.ogg,.oga,.m4a" aria-label="Audiodateien auswählen"
+           disabled="@(State.BusyMessage is not null)"
+           @onchange="OnFilesChosenAsync"
+           @ondragenter="() => _dragging = true"
+           @ondragleave="() => _dragging = false"
+           @ondrop="() => _dragging = false" />
+</div>
+
+@code {
+    private bool _dragging;
+
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+    [Parameter] public bool Large { get; set; }
+
+    private async Task OnFilesChosenAsync()
+    {
+        var files = Browser.TakeFiles(Id);
+        if (files.Length > 0)
+        {
+            await State.ImportAsync(files);
+        }
+    }
+}

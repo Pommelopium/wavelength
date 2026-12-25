@@ -1,0 +1,117 @@
+@inject StudioState State
+
+<section class="panel">
+    <h2>@Clip.Name</h2>
+    <audio id="clip-audio" controls src="@Browser.GetObjectUrl(Clip.Id)"></audio>
+
+    <div class="overview">
+        <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true"><path d="@_overview" /></svg>
+        <div class="shade" style="left:0;width:@Position(Clip.EffectiveRange.Start)"></div>
+        <div class="shade" style="right:0;width:@Position(Duration - Clip.EffectiveRange.End)"></div>
+        <div class="playhead" id="clip-playhead"></div>
+        <input type="range" min="0" max="@Texts.Html(Duration)" step="0.01" value="@Texts.Html(Clip.Selection.Start)"
+               aria-label="Beginn des Abschnitts" aria-valuetext="@Texts.Time(Clip.Selection.Start)" @oninput="OnStartInput" />
+        <input type="range" min="0" max="@Texts.Html(Duration)" step="0.01" value="@Texts.Html(Clip.Selection.End)"
+               aria-label="Ende des Abschnitts" aria-valuetext="@Texts.Time(Clip.Selection.End)" @oninput="OnEndInput" />
+    </div>
+
+    <div class="pair">
+        <NumberField Label="Beginn" Unit="s" Step="0.01" Max="Duration" Value="Clip.Selection.Start" ValueChanged="SetStart" />
+        <NumberField Label="Ende" Unit="s" Step="0.01" Max="Duration" Value="Clip.Selection.End" ValueChanged="SetEnd" />
+    </div>
+    <p class="hint">Gesamtdauer @Texts.Time(Duration) · dargestellt @Texts.Time(Clip.EffectiveRange.Duration)</p>
+    <div class="buttons">
+        <button type="button" @onclick="PlaySelection">Abschnitt abspielen</button>
+        <button type="button" class="quiet" @onclick="SelectAll">Alles auswählen</button>
+    </div>
+
+    <ToggleField Label="Stille an den Enden entfernen" Value="Clip.TrimSilence"
+                 ValueChanged="value => State.UpdateClip(Clip with { TrimSilence = value })" />
+    @if (Clip.TrimSilence)
+    {
+        <RangeField Label="Schwelle für Stille" Min="-60" Max="-15" Value="Clip.SilenceThresholdDb" Format="@(value => $"{value:0} dB")"
+                    ValueChanged="value => State.UpdateClip(Clip with { SilenceThresholdDb = value })" />
+    }
+    @if (State.Clips.Count > 1)
+    {
+        <RangeField Label="Höhe dieser Aufnahme" Min="20" Max="200" Step="5" Value="Clip.GainPercent"
+                    ValueChanged="value => State.UpdateClip(Clip with { GainPercent = value })" />
+        @if (!IsLast)
+        {
+            <RangeField Label="Pause danach" Max="3" Step="0.05" Value="Clip.GapAfterSeconds" Format="@(value => $"{value:0.00} s")"
+                        ValueChanged="value => State.UpdateClip(Clip with { GapAfterSeconds = value })" />
+        }
+    }
+</section>
+
+@code {
+    private const double MinSelectionSeconds = 0.05;
+
+    private string _overview = string.Empty;
+
+    [Parameter, EditorRequired] public WaveformClip Clip { get; set; } = default!;
+    [Parameter] public bool IsLast { get; set; }
+
+    private double Duration => Clip.Envelope.Duration;
+
+    protected override void OnInitialized()
+    {
+        // Übersicht über die gesamte Aufnahme, unabhängig von Auswahl und Gestaltung.
+        var whole = Clip with { Selection = new TimeRange(0, Duration), TrimSilence = false, GainPercent = 100 };
+        var settings = new DesignSettings { AspectRatio = 5, MarginPercent = 0, Detail = 240, LineWidth = 2, AmplitudePercent = 96 };
+        _overview = WaveformDesigner.Render([whole], settings).Scene.Paths[0].Data;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Browser.AttachPlayer("clip-audio", "clip-playhead", Duration);
+        }
+    }
+
+    private void OnStartInput(ChangeEventArgs args)
+    {
+        if (Texts.TryParseHtml(args.Value, out var value))
+        {
+            SetStart(value);
+        }
+    }
+
+    private void OnEndInput(ChangeEventArgs args)
+    {
+        if (Texts.TryParseHtml(args.Value, out var value))
+        {
+            SetEnd(value);
+        }
+    }
+
+    private void SetStart(double value)
+    {
+        var start = Math.Clamp(value, 0, Math.Max(0, Clip.Selection.End - MinSelectionSeconds));
+        State.UpdateClip(Clip with { Selection = Clip.Selection with { Start = start } });
+    }
+
+    private void SetEnd(double value)
+    {
+        // Der Regler rastet auf 0,01 s; das exakte Ende muss trotzdem erreichbar bleiben.
+        var end = value >= Duration - 0.01 ? Duration : value;
+        end = Math.Clamp(end, Math.Min(Duration, Clip.Selection.Start + MinSelectionSeconds), Duration);
+        State.UpdateClip(Clip with { Selection = Clip.Selection with { End = end } });
+    }
+
+    private void SelectAll()
+    {
+        State.UpdateClip(Clip with { Selection = new TimeRange(0, Duration) });
+    }
+
+    private void PlaySelection()
+    {
+        Browser.PlayRange("clip-audio", Clip.EffectiveRange.Start, Clip.EffectiveRange.End);
+    }
+
+    private string Position(double seconds)
+    {
+        return Texts.Html(seconds / Duration * 100) + "%";
+    }
+}

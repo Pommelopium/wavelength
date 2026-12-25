@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- connect-src verhindert technisch, dass Aufnahmen an fremde Server gesendet werden.
+         ws://localhost wird nur für Hot Reload während der Entwicklung gebraucht. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: ws://localhost:* wss://localhost:*; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <title>Audio Waveform Designer</title>
+    <meta name="description" content="Aus Sprachaufnahmen werden Wellenformen für Tattoos, Schmuck und Druck. Läuft vollständig im Browser." />
+    <base href="/" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="css/app.css" />
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <p class="boot">Wird geladen …</p>
+    </div>
+
+    <div id="blazor-error-ui">
+        Es ist ein unerwarteter Fehler aufgetreten.
+        <a href="." class="reload">Neu laden</a>
+    </div>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+
+</html>

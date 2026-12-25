@@ -1,0 +1,43 @@
+@inherits StudioComponent
+
+<section class="panel">
+    <h2>Aufnahmen</h2>
+    <FileDrop Id="datei-seitenleiste" />
+
+    @if (State.Clips.Count > 0)
+    {
+        <ol class="clips">
+            @for (var i = 0; i < State.Clips.Count; i++)
+            {
+                var clip = State.Clips[i];
+                <li class="@(clip.Id == State.SelectedClip?.Id ? "is-selected" : null)" @key="clip.Id">
+                    <button type="button" class="clip-name" aria-pressed="@(clip.Id == State.SelectedClip?.Id ? "true" : "false")"
+                            @onclick="() => State.Select(clip)">
+                        <span>@clip.Name</span>
+                        <small>@Texts.Time(clip.EffectiveRange.Duration)</small>
+                    </button>
+                    @if (State.Clips.Count > 1)
+                    {
+                        <button type="button" class="icon" title="Nach vorn" aria-label="@($"{clip.Name} nach vorn")"
+                                disabled="@(i == 0)" @onclick="() => State.MoveClip(clip, -1)">↑</button>
+                        <button type="button" class="icon" title="Nach hinten" aria-label="@($"{clip.Name} nach hinten")"
+                                disabled="@(i == State.Clips.Count - 1)" @onclick="() => State.MoveClip(clip, 1)">↓</button>
+                    }
+                    <button type="button" class="icon" title="Entfernen" aria-label="@($"{clip.Name} entfernen")"
+                            @onclick="() => State.RemoveClip(clip)">×</button>
+                </li>
+            }
+        </ol>
+    }
+
+    @if (State.Clips.Count > 1)
+    {
+        <p class="hint">Die Aufnahmen bilden in dieser Reihenfolge eine durchgehende Wellenform.</p>
+        <ToggleField Label="Lautstärken angleichen" Value="State.MatchLoudness" ValueChanged="State.SetMatchLoudness" />
+    }
+</section>
+
+@if (State.SelectedClip is not null)
+{
+    <ClipEditor Clip="State.SelectedClip" IsLast="State.SelectedClip.Id == State.Clips[^1].Id" @key="State.SelectedClip.Id" />
+}

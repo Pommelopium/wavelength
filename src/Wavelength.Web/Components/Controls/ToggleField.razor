@@ -1,0 +1,16 @@
+<label class="field inline-field">
+    <span>@Label</span>
+    <input type="checkbox" class="switch" role="switch" checked="@Value" disabled="@Disabled" @onchange="OnChangeAsync" />
+</label>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public bool Value { get; set; }
+    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    private async Task OnChangeAsync(ChangeEventArgs args)
+    {
+        await ValueChanged.InvokeAsync(args.Value is true);
+    }
+}

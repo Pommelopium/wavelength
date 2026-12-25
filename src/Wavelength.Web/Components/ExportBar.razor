@@ -1,0 +1,73 @@
+@using System.Runtime.InteropServices.JavaScript
+@using System.Text.Json
+@inherits StudioComponent
+
+<section class="export" aria-label="Export">
+    <ChoiceField TValue="int" Label="PNG-Breite" Options="Widths" Value="State.ExportWidth" ValueChanged="State.SetExportWidth" />
+    <NumberField Label="Eigene Breite" Unit="px" Min="100" Max="12000" Value="State.ExportWidth" ValueChanged="value => State.SetExportWidth((int)value)" />
+    <RangeField Label="Bildrand" Max="25" Step="0.5" Format="@(value => $"{value:0.0} %")" Value="State.Settings.MarginPercent"
+                ValueChanged="value => State.Update(s => s with { MarginPercent = value })" />
+    <ToggleField Label="Transparenter Hintergrund" Disabled="State.Settings.Tattoo.Enabled"
+                 Value="State.Settings.Tattoo.Enabled || State.Settings.Background == BackgroundMode.Transparent" ValueChanged="SetTransparent" />
+    <div class="buttons">
+        <button type="button" class="primary" disabled="@(State.Result is null || _exporting)" @onclick="ExportPngAsync">PNG herunterladen</button>
+        <button type="button" disabled="@(State.Result is null)" @onclick="ExportSvg">SVG herunterladen</button>
+    </div>
+</section>
+
+@code {
+    private static readonly (int, string)[] Widths = [(1000, "1000"), (2000, "2000"), (4000, "4000")];
+
+    private BackgroundMode _previousBackground = BackgroundMode.White;
+    private bool _exporting;
+
+    private string FileName => $"wellenform-{State.Settings.Style.ToString().ToLowerInvariant()}{(State.Settings.Tattoo.Enabled ? "-tattoo" : null)}";
+
+    private void SetTransparent(bool transparent)
+    {
+        if (transparent)
+        {
+            _previousBackground = State.Settings.Background;
+        }
+
+        State.Update(settings => settings with
+        {
+            Background = transparent ? BackgroundMode.Transparent : _previousBackground,
+        });
+    }
+
+    private async Task ExportPngAsync()
+    {
+        if (State.Result is null)
+        {
+            return;
+        }
+
+        _exporting = true;
+        try
+        {
+            var json = JsonSerializer.Serialize(State.Result.Scene, SceneJsonContext.Default.WaveformScene);
+            await Browser.ExportPngAsync(json, State.ExportWidth, $"{FileName}-{State.ExportWidth}px.png");
+        }
+        catch (JSException)
+        {
+            State.ReportError($"Ein Bild mit {State.ExportWidth} × {State.ExportHeight} px ist für diesen Browser zu groß. Wähle eine kleinere Breite oder nutze den SVG-Export.");
+        }
+        finally
+        {
+            _exporting = false;
+        }
+    }
+
+    private void ExportSvg()
+    {
+        if (State.Result is null)
+        {
+            return;
+        }
+
+        var tattoo = State.Settings.Tattoo;
+        var svg = SvgWriter.Write(State.Result.Scene, tattoo.Enabled ? tattoo.WidthMm : null);
+        Browser.ExportText(svg, "image/svg+xml", $"{FileName}.svg");
+    }
+}

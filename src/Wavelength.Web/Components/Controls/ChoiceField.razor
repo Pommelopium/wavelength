@@ -1,0 +1,30 @@
+@typeparam TValue
+
+<fieldset class="field choice" disabled="@Disabled">
+    <legend class="@(HideLabel ? "visually-hidden" : null)">@Label</legend>
+    <div class="choice-options">
+        @foreach (var (value, text) in Options)
+        {
+            <label>
+                <input type="radio" name="@_name" checked="@IsSelected(value)" @onchange="() => ValueChanged.InvokeAsync(value)" />
+                <span>@text</span>
+            </label>
+        }
+    </div>
+</fieldset>
+
+@code {
+    private readonly string _name = $"auswahl-{Guid.NewGuid():N}";
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public TValue Value { get; set; } = default!;
+    [Parameter] public EventCallback<TValue> ValueChanged { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<(TValue Value, string Text)> Options { get; set; } = [];
+    [Parameter] public bool HideLabel { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    private bool IsSelected(TValue value)
+    {
+        return EqualityComparer<TValue>.Default.Equals(value, Value);
+    }
+}

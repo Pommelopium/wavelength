@@ -1,0 +1,44 @@
+@inherits StudioComponent
+
+<section class="panel tattoo @(Tattoo.Enabled ? "is-on" : null)">
+    <ToggleField Label="Tattoo-Modus" Value="Tattoo.Enabled" ValueChanged="value => Update(t => t with { Enabled = value })" />
+    @if (!Tattoo.Enabled)
+    {
+        <p class="hint">Passt Linien und Abstände an, damit die Vorlage stechbar bleibt.</p>
+    }
+    else
+    {
+        <NumberField Label="Breite auf der Haut" Unit="mm" Min="10" Max="600" Value="Tattoo.WidthMm"
+                     ValueChanged="value => Update(t => t with { WidthMm = value })" />
+        <RangeField Label="Mindestlinienstärke" Min="0.2" Max="2" Step="0.05" Format="Texts.Millimeters" Value="Tattoo.MinLineMm"
+                    ValueChanged="value => Update(t => t with { MinLineMm = value })" />
+        <RangeField Label="Mindestabstand" Min="0.2" Max="3" Step="0.05" Format="Texts.Millimeters" Value="Tattoo.MinGapMm"
+                    ValueChanged="value => Update(t => t with { MinGapMm = value })" />
+        <RangeField Label="Vereinfachen" Value="Tattoo.SimplifyPercent"
+                    ValueChanged="value => Update(t => t with { SimplifyPercent = value })" />
+        @if (State.Result is not null)
+        {
+            <p class="hint">
+                Ergebnis: @State.Result.PointCount Amplituden,
+                Linien @Texts.Millimeters(LineMm(State.Result.Settings)),
+                Gesamtgröße @($"{Tattoo.WidthMm:0} × {Tattoo.WidthMm / 1000 * State.Settings.CanvasHeight:0} mm").
+                Kläre die Mindestmaße mit deinem Tätowierer oder deiner Tätowiererin.
+            </p>
+        }
+    }
+</section>
+
+@code {
+    private TattooSettings Tattoo => State.Settings.Tattoo;
+
+    private void Update(Func<TattooSettings, TattooSettings> change)
+    {
+        State.Update(settings => settings with { Tattoo = change(settings.Tattoo) });
+    }
+
+    private double LineMm(DesignSettings effective)
+    {
+        var width = effective.Style == WaveformStyle.Bars ? effective.BarWidth : effective.LineWidth;
+        return width / Tattoo.UnitsPerMm;
+    }
+}

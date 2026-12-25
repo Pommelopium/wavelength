@@ -1,0 +1,40 @@
+<label class="field number-field">
+    <span>@Label</span>
+    <span class="number-input">
+        <input type="number" inputmode="decimal" min="@Texts.Html(Min)" max="@Texts.Html(Max)" step="@Texts.Html(Step)"
+               value="@Texts.Html(Value)" @onchange="OnChangeAsync" @key="_revision" />
+        @if (Unit is not null)
+        {
+            <span class="unit">@Unit</span>
+        }
+    </span>
+</label>
+
+@code {
+    private int _revision;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public double Value { get; set; }
+    [Parameter] public EventCallback<double> ValueChanged { get; set; }
+    [Parameter] public double Min { get; set; }
+    [Parameter] public double Max { get; set; } = 100;
+    [Parameter] public double Step { get; set; } = 1;
+    [Parameter] public string? Unit { get; set; }
+
+    private async Task OnChangeAsync(ChangeEventArgs args)
+    {
+        if (Texts.TryParseHtml(args.Value, out var value) && value >= Min && value <= Max)
+        {
+            await ValueChanged.InvokeAsync(value);
+            return;
+        }
+
+        if (Texts.TryParseHtml(args.Value, out value))
+        {
+            await ValueChanged.InvokeAsync(Math.Clamp(value, Min, Max));
+        }
+
+        // Feld neu aufbauen, damit die unzulässige Eingabe durch den gültigen Wert ersetzt wird.
+        _revision++;
+    }
+}

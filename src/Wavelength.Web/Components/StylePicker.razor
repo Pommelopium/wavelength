@@ -1,0 +1,57 @@
+@inherits StudioComponent
+
+<section class="panel">
+    <h2>Stil</h2>
+    <div class="styles">
+        @foreach (var style in Enum.GetValues<WaveformStyle>())
+        {
+            <button type="button" aria-pressed="@(style == State.Settings.Style ? "true" : "false")" @onclick="() => State.SelectStyle(style)">
+                @if (Thumbnails.TryGetValue(style, out var scene))
+                {
+                    <svg viewBox="0 0 1000 500" aria-hidden="true">
+                        @foreach (var path in scene.Paths)
+                        {
+                            <path d="@path.Data" stroke-width="@Texts.Html(path.StrokeWidth)" stroke-linecap="@(path.RoundCaps ? "round" : "butt")"
+                                  fill="@(path.Filled ? "currentColor" : "none")" />
+                        }
+                    </svg>
+                }
+                <strong>@Texts.Name(style)</strong>
+                <small>@Texts.Description(style)</small>
+            </button>
+        }
+    </div>
+</section>
+
+@code {
+    private IReadOnlyList<WaveformClip> _source = [];
+    private bool _matchLoudness;
+    private Dictionary<WaveformStyle, WaveformScene> _thumbnails = [];
+
+    /// <summary>Miniaturen aus der echten Aufnahme; ohne Aufnahme gibt es keine.</summary>
+    private Dictionary<WaveformStyle, WaveformScene> Thumbnails
+    {
+        get
+        {
+            if (_matchLoudness != State.MatchLoudness || !_source.SequenceEqual(State.Clips))
+            {
+                _matchLoudness = State.MatchLoudness;
+                _source = [.. State.Clips];
+                _thumbnails = _source.Count == 0
+                    ? []
+                    : Enum.GetValues<WaveformStyle>().ToDictionary(style => style, RenderThumbnail);
+            }
+
+            return _thumbnails;
+        }
+    }
+
+    private WaveformScene RenderThumbnail(WaveformStyle style)
+    {
+        var settings = StylePresets.For(style) with
+        {
+            AspectRatio = 2, MarginPercent = 2, Detail = 44, LineWidth = 12, BarWidth = 20, BarGap = 20,
+        };
+        return WaveformDesigner.Render(_source, settings, State.MatchLoudness).Scene;
+    }
+}
