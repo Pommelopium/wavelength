@@ -13,6 +13,13 @@ dotnet test                                  # automatisierte Tests
 dotnet publish src/Wavelength.Web -c Release # statische Dateien für beliebiges Webhosting
 ```
 
+## Online
+
+https://pommelopium.github.io/wavelength/
+
+Jeder Push auf `main` testet und veröffentlicht die Anwendung über `.github/workflows/pages.yml`. Einmalig nötig
+ist im Repository unter *Settings → Pages → Source* die Auswahl **GitHub Actions**.
+
 ## Aufbau
 
 | Projekt | Aufgabe |
