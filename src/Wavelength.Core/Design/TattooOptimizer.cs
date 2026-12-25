@@ -21,7 +21,7 @@ public static class TattooOptimizer
         }
 
         var minLine = tattoo.MinLineMm * tattoo.UnitsPerMm;
-        var minGap = tattoo.MinGapMm * tattoo.UnitsPerMm;
+        var minGap = settings.MinGap;
         var keep = 1 - 0.7 * Math.Clamp(tattoo.SimplifyPercent, 0, 100) / 100;
 
         // Weniger Balken entstehen, indem Balken und Abstand gemeinsam wachsen.
@@ -32,23 +32,12 @@ public static class TattooOptimizer
             LineWidth = Math.Max(settings.LineWidth, minLine),
             BarWidth = Math.Max(settings.BarWidth / keep, minLine),
             BarGap = Math.Max(settings.BarGap / keep, minGap),
+            LineCount = Math.Max(1, (int)Math.Round(settings.LineCount * keep)),
         };
 
-        var maxDetail = AvailableLength(optimized) / (optimized.LineWidth + minGap) - 1;
+        var available = WaveformDesigner.RendererFor(settings.Style).GetAvailableLength(optimized, Frame.For(optimized));
+        var maxDetail = available / (optimized.LineWidth + minGap) - 1;
         var detail = Math.Min(settings.Detail * keep, maxDetail);
         return optimized with { Detail = Math.Max(MinDetail, (int)detail) };
-    }
-
-    /// <summary>Strecke, auf der sich die Amplituden an der engsten Stelle verteilen.</summary>
-    private static double AvailableLength(DesignSettings settings)
-    {
-        var frame = Frame.For(settings);
-        if (settings.Style != WaveformStyle.Radial)
-        {
-            return frame.Inset(settings.LineWidth / 2).Width;
-        }
-
-        var layout = RadialLayout.For(settings, frame);
-        return layout.InnermostRadius * layout.SweepRadians;
     }
 }

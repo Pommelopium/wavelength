@@ -31,6 +31,24 @@ public sealed class PathBuilder(DesignSettings settings)
         return Append('Z');
     }
 
+    public PathBuilder Segment(Point from, Point to)
+    {
+        return MoveTo(from.X, from.Y).LineTo(to.X, to.Y);
+    }
+
+    /// <summary>Geschlossener Kreis aus vier kubischen Bögen.</summary>
+    public PathBuilder Circle(double x, double y, double radius)
+    {
+        const double handleFactor = 0.5522847498;
+        var handle = radius * handleFactor;
+        return MoveTo(x + radius, y)
+            .CurveTo(x + radius, y + handle, x + handle, y + radius, x, y + radius)
+            .CurveTo(x - handle, y + radius, x - radius, y + handle, x - radius, y)
+            .CurveTo(x - radius, y - handle, x - handle, y - radius, x, y - radius)
+            .CurveTo(x + handle, y - radius, x + radius, y - handle, x + radius, y)
+            .Close();
+    }
+
     /// <summary>Verbindet die Punkte geradlinig, beginnend an der aktuellen Position.</summary>
     public PathBuilder LinesThrough(IEnumerable<Point> points)
     {

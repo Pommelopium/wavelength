@@ -35,6 +35,7 @@ Vorschau und PNG nutzen dieselbe Zeichenroutine, das SVG dieselben Pfade.
 
 ## Erweitern
 
-- **Neuer Stil:** `IWaveformRenderer` implementieren und in `WaveformDesigner` registrieren.
+- **Neuer Stil:** `IWaveformRenderer` implementieren, in `WaveformDesigner` registrieren und in `StyleOptions` festlegen,
+  welche Einstellungen er nutzt.
 - **Projekte speichern:** `DesignSettings` ist ein unveränderlicher Record und lässt sich direkt serialisieren.
-- **Wellenform entlang eines Pfads:** als Renderer umsetzbar, siehe `RadialRenderer`.
+- **Neue Form (wie Herz oder Unendlich):** `ShapeKind` ergänzen und den Umriss in `GuidePath` beschreiben.

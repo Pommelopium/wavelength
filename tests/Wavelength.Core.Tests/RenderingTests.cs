@@ -150,11 +150,172 @@ public partial class RenderingTests
         Assert.Null(result.Scene.Background);
         Assert.All(result.Scene.Paths, path => Assert.True(path.StrokeWidth / settings.Tattoo.UnitsPerMm >= 0.4 - 1e-9));
 
-        var frame = Frame.For(result.Settings);
-        var layout = RadialLayout.For(result.Settings, frame);
-        var length = style == WaveformStyle.Radial ? layout.InnermostRadius * layout.SweepRadians : frame.Width;
-        var pitchMm = length / result.PointCount / settings.Tattoo.UnitsPerMm;
+        // Bei Kreisen und Formen misst der folgende Test die tatsächlichen Abstände.
+        if (style is WaveformStyle.Radial or WaveformStyle.Spiral or WaveformStyle.Sunburst or WaveformStyle.Shape)
+        {
+            return;
+        }
+
+        var perLine = style == WaveformStyle.Mountains ? result.Settings.Detail : result.PointCount;
+        var pitchMm = Frame.For(result.Settings).Width / perLine / settings.Tattoo.UnitsPerMm;
         Assert.True(pitchMm >= 1.2 - 0.01, $"Abstand der Amplituden beträgt nur {pitchMm} mm.");
+    }
+
+    [Theory]
+    [InlineData(WaveformStyle.Radial, ShapeKind.Heart)]
+    [InlineData(WaveformStyle.Spiral, ShapeKind.Heart)]
+    [InlineData(WaveformStyle.Sunburst, ShapeKind.Heart)]
+    [InlineData(WaveformStyle.Shape, ShapeKind.Heart)]
+    [InlineData(WaveformStyle.Shape, ShapeKind.Infinity)]
+    [InlineData(WaveformStyle.Shape, ShapeKind.Custom)]
+    public void Tattoo_Modus_haelt_Abstand_zwischen_allen_Strichen(WaveformStyle style, ShapeKind shape)
+    {
+        var settings = StylePresets.For(style) with
+        {
+            Shape = shape,
+            CustomShape = [new(0, 0), new(60, 5), new(80, 40), new(40, 70), new(5, 40), new(50, 30), new(140, 60)],
+            Detail = 800,
+            LineCount = 10,
+            AmplitudePercent = 100,
+            ShowBaseline = false,
+            Tattoo = new TattooSettings { Enabled = true, WidthMm = 90, MinLineMm = 0.4, MinGapMm = 0.8 },
+        };
+
+        var scene = WaveformDesigner.Render([TestAudio.Clip(2, _ => 0.9)], settings).Scene;
+
+        var path = Assert.Single(scene.Paths);
+        var strokes = Points(path).Chunk(style == WaveformStyle.Sunburst ? 3 : 2).ToList();
+        var closest = double.PositiveInfinity;
+        for (var i = 0; i < strokes.Count; i++)
+        {
+            for (var j = i + 1; j < strokes.Count; j++)
+            {
+                closest = Math.Min(closest, DistanceBetween(strokes[i], strokes[j]));
+            }
+        }
+
+        var gapMm = (closest - path.StrokeWidth) / settings.Tattoo.UnitsPerMm;
+        Assert.True(strokes.Count > 20, $"Nur {strokes.Count} Striche.");
+        Assert.True(gapMm >= 0.8 * 0.97, $"Freiraum beträgt nur {gapMm} mm.");
+    }
+
+    [Theory]
+    [InlineData(ShapeKind.Heart)]
+    [InlineData(ShapeKind.Infinity)]
+    [InlineData(ShapeKind.Custom)]
+    public void Striche_einer_Form_kreuzen_sich_nicht(ShapeKind shape)
+    {
+        var settings = StylePresets.For(WaveformStyle.Shape) with
+        {
+            Shape = shape, Detail = 300, LineWidth = 1, AmplitudePercent = 100, ShowBaseline = false,
+        };
+
+        var scene = WaveformDesigner.Render([TestAudio.Clip(2, _ => 0.9)], settings).Scene;
+
+        var strokes = Points(scene.Paths[0]).Chunk(2).ToList();
+        for (var i = 0; i < strokes.Count; i++)
+        {
+            for (var j = i + 1; j < strokes.Count; j++)
+            {
+                Assert.True(DistanceBetween(strokes[i], strokes[j]) > 0, $"Striche {i} und {j} kreuzen sich.");
+            }
+        }
+    }
+
+    [Fact]
+    public void Dots_zeigt_laute_Stellen_mit_groesseren_Punkten()
+    {
+        var settings = StylePresets.For(WaveformStyle.Dots);
+
+        var scene = WaveformDesigner.Render([TestAudio.Clip(1, time => time)], settings).Scene;
+
+        var widths = Points(scene.Paths[0]).Chunk(13).Select(dot => (X: dot[6].X, Width: dot[0].X - dot[6].X)).ToList();
+        Assert.True(widths.Where(dot => dot.X > 800).Max(dot => dot.Width) > 2 * widths.Where(dot => dot.X < 150).Max(dot => dot.Width));
+    }
+
+    [Fact]
+    public void StackedDots_stapelt_mehr_Punkte_an_lauten_Stellen()
+    {
+        var settings = StylePresets.For(WaveformStyle.StackedDots);
+
+        var scene = WaveformDesigner.Render([TestAudio.Clip(1, time => time)], settings).Scene;
+
+        var stacks = Points(scene.Paths[0]).GroupBy(point => point.X).OrderBy(group => group.Key).Select(group => group.Count() / 2).ToList();
+        Assert.Equal(1, stacks[0]);
+        Assert.True(stacks[^1] > 10);
+    }
+
+    [Fact]
+    public void Echolinien_kreuzen_sich_nicht_und_flachen_nach_aussen_ab()
+    {
+        var settings = StylePresets.For(WaveformStyle.Echo) with { Symmetry = SymmetryMode.UpperOnly, LineCount = 4 };
+
+        var result = WaveformDesigner.Render([TestAudio.Speech()], settings);
+
+        // Je Linie Anfangspunkt plus drei Punkte je Kurvenstück; jeder dritte liegt auf der Linie.
+        var perLine = 1 + 3 * (result.PointCount + 1);
+        var lines = Points(result.Scene.Paths[1]).Chunk(perLine).Select(line => line.Where((_, i) => i % 3 == 0).ToList()).ToList();
+        Assert.Equal(4, lines.Count);
+        foreach (var (inner, outer) in lines.Zip(lines.Skip(1)))
+        {
+            Assert.All(inner.Zip(outer), pair => Assert.True(pair.First.Y - pair.Second.Y > settings.LineWidth));
+            Assert.True(Span(outer) < Span(inner));
+        }
+
+        static double Span(List<Point> line)
+        {
+            return line.Max(point => point.Y) - line.Min(point => point.Y);
+        }
+    }
+
+    [Fact]
+    public void Schraffur_bleibt_innerhalb_des_Umrisses()
+    {
+        var settings = StylePresets.For(WaveformStyle.Hatching) with { Symmetry = SymmetryMode.Natural };
+
+        var scene = WaveformDesigner.Render([TestAudio.Speech()], settings).Scene;
+
+        var contour = Points(scene.Paths[0]).ToList();
+        var half = contour.Count / 2;
+        var upper = contour.Take(half + 1).ToList();
+        var lower = contour.Skip(half).Reverse().ToList();
+        Assert.All(Points(scene.Paths[1]), point =>
+        {
+            // An steilen Flanken wirkt sich die Rundung von X auf 0,01 stark auf die Höhe aus.
+            Assert.True(point.Y >= Math.Min(HeightAt(upper, point.X - 0.02), HeightAt(upper, point.X + 0.02)) - 0.02);
+            Assert.True(point.Y <= Math.Max(HeightAt(lower, point.X - 0.02), HeightAt(lower, point.X + 0.02)) + 0.02);
+        });
+
+        static double HeightAt(List<Point> line, double x)
+        {
+            var right = Math.Clamp(line.FindIndex(point => point.X >= x), 1, line.Count - 1);
+            var (from, to) = (line[right - 1], line[right]);
+            return from.Y + (to.Y - from.Y) * (x - from.X) / (to.X - from.X);
+        }
+    }
+
+    [Fact]
+    public void Bergketten_verdecken_die_dahinter_liegenden()
+    {
+        var settings = StylePresets.For(WaveformStyle.Mountains);
+
+        var quiet = WaveformDesigner.Render([TestAudio.Clip(2, _ => 0)], settings).Scene;
+        var loud = WaveformDesigner.Render([TestAudio.Speech()], settings).Scene;
+
+        // Ohne Ausschlag ist jede Kette vollständig sichtbar, sonst entstehen durch Verdeckung Teilstücke.
+        Assert.Equal(20, quiet.Paths[0].Data.Count(character => character == 'M'));
+        Assert.True(loud.Paths[0].Data.Count(character => character == 'M') > 20);
+    }
+
+    [Fact]
+    public void Versehentlich_leere_Zeichnung_faellt_auf_die_Standardlinie_zurueck()
+    {
+        var settings = StylePresets.For(WaveformStyle.Shape) with { Shape = ShapeKind.Custom };
+
+        var empty = SvgFor(TestAudio.Speech(), settings);
+
+        Assert.DoesNotContain("NaN", empty);
+        Assert.Equal(empty, SvgFor(TestAudio.Speech(), settings with { CustomShape = [new(5, 5), new(5, 5)] }));
     }
 
     [Fact]
@@ -230,6 +391,40 @@ public partial class RenderingTests
             .Select(match => double.Parse(match.Value, CultureInfo.InvariantCulture))
             .Chunk(2)
             .Select(pair => new Point(pair[0], pair[1]));
+    }
+
+    /// <summary>Kleinster Abstand zweier Linienzüge, 0 bei Überschneidung.</summary>
+    private static double DistanceBetween(Point[] first, Point[] second)
+    {
+        var closest = double.PositiveInfinity;
+        for (var i = 1; i < first.Length; i++)
+        {
+            for (var j = 1; j < second.Length; j++)
+            {
+                var (a, b, c, d) = (first[i - 1], first[i], second[j - 1], second[j]);
+                if (Side(a, b, c) * Side(a, b, d) < 0 && Side(c, d, a) * Side(c, d, b) < 0)
+                {
+                    return 0;
+                }
+
+                closest = new[] { closest, ToSegment(a, c, d), ToSegment(b, c, d), ToSegment(c, a, b), ToSegment(d, a, b) }.Min();
+            }
+        }
+
+        return closest;
+
+        static double Side(Point from, Point to, Point point)
+        {
+            return (to.X - from.X) * (point.Y - from.Y) - (to.Y - from.Y) * (point.X - from.X);
+        }
+
+        static double ToSegment(Point point, Point from, Point to)
+        {
+            var (x, y) = (to.X - from.X, to.Y - from.Y);
+            var squared = x * x + y * y;
+            var along = squared > 0 ? Math.Clamp(((point.X - from.X) * x + (point.Y - from.Y) * y) / squared, 0, 1) : 0;
+            return Math.Sqrt(Math.Pow(from.X + along * x - point.X, 2) + Math.Pow(from.Y + along * y - point.Y, 2));
+        }
     }
 
     [GeneratedRegex(@"-?\d+(\.\d+)?")]

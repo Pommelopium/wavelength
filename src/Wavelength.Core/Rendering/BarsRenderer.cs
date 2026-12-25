@@ -8,20 +8,15 @@ public sealed class BarsRenderer : IWaveformRenderer
 {
     public int GetPointCount(DesignSettings settings, Frame frame)
     {
-        var count = (frame.Width + settings.BarGap) / (settings.BarWidth + settings.BarGap);
-        return Math.Max(1, (int)(count + 1e-9));
+        return ColumnGrid.Count(settings, frame);
     }
 
     public IReadOnlyList<ScenePath> Render(WaveformSeries series, DesignSettings settings, Frame frame)
     {
         var width = settings.BarWidth;
-        var pitch = width + settings.BarGap;
         var inner = frame.Inset(settings.RoundCaps ? width / 2 : 0);
         var layout = AmplitudeLayout.Create(series, settings.Symmetry, settings.AmplitudePercent, inner);
-
-        // Nicht teilbare Restbreite gleichmäßig auf beide Seiten verteilen.
-        var used = series.Count * pitch - settings.BarGap;
-        var x = frame.X + (frame.Width - used) / 2 + width / 2;
+        var x = ColumnGrid.FirstCenter(settings, frame, series.Count);
         var path = new PathBuilder(settings);
 
         for (var i = 0; i < series.Count; i++)
@@ -30,7 +25,7 @@ public sealed class BarsRenderer : IWaveformRenderer
             var missing = Math.Max(0, MinLength(settings) - layout.Up[i] - layout.Down[i]) / 2;
             path.MoveTo(x, layout.Baseline - layout.Up[i] - missing)
                 .LineTo(x, layout.Baseline + layout.Down[i] + missing);
-            x += pitch;
+            x += ColumnGrid.Pitch(settings);
         }
 
         var bars = new ScenePath(path.ToString(), false, width, settings.RoundCaps);

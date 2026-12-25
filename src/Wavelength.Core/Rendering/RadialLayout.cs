@@ -16,6 +16,22 @@ public sealed record RadialLayout(
 
     public double InnermostRadius => BaseRadius - InwardLength;
 
+    /// <summary>Beginn der Darstellung; eine Öffnung liegt mittig bei 12 Uhr.</summary>
+    public double StartAngle => -Math.PI / 2 + (2 * Math.PI - SweepRadians) / 2;
+
+    public double AngleAt(int index, int count)
+    {
+        // Beim geschlossenen Kreis darf der letzte Strahl nicht auf dem ersten liegen.
+        var steps = SweepRadians < 2 * Math.PI ? Math.Max(1, count - 1) : count;
+        return StartAngle + SweepRadians * index / steps;
+    }
+
+    public Point PointAt(double angle, double radius)
+    {
+        var (sin, cos) = Math.SinCos(angle);
+        return new Point(CenterX + radius * cos, CenterY + radius * sin);
+    }
+
     public static RadialLayout For(DesignSettings settings, Frame frame)
     {
         ArgumentNullException.ThrowIfNull(settings);

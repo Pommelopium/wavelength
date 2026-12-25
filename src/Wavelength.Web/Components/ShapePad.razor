@@ -1,0 +1,58 @@
+@inherits StudioComponent
+
+<div class="field">
+    <span>Eigene Linie</span>
+    <svg class="shape-pad" viewBox="0 0 @Width @Height" role="img" aria-label="Zeichenfläche für eine eigene Linie"
+         @onpointerdown="Start" @onpointermove="Continue" @onpointerup="Finish" @onpointerleave="Finish" @onpointercancel="Finish">
+        <polyline points="@PointList" />
+    </svg>
+    <p class="hint">Mit Finger, Stift oder Maus in einem Zug zeichnen. Größe und Lage werden angepasst.</p>
+</div>
+
+@code {
+    // Feste Größe wie im Stylesheet, damit Zeigerposition und Zeichnung übereinstimmen.
+    private const int Width = 240;
+    private const int Height = 120;
+    private const double MinDistance = 3;
+    private const double MinLength = 20;
+
+    private List<Point>? _drawing;
+
+    private string PointList
+    {
+        get
+        {
+            return string.Join(' ', (_drawing ?? State.Settings.CustomShape).Select(point => $"{Texts.Html(point.X)},{Texts.Html(point.Y)}"));
+        }
+    }
+
+    private void Start(PointerEventArgs args)
+    {
+        _drawing = [new Point(args.OffsetX, args.OffsetY)];
+    }
+
+    private void Continue(PointerEventArgs args)
+    {
+        if (_drawing is not null && Distance(_drawing[^1], new Point(args.OffsetX, args.OffsetY)) >= MinDistance)
+        {
+            _drawing.Add(new Point(args.OffsetX, args.OffsetY));
+        }
+    }
+
+    private void Finish()
+    {
+        var drawing = _drawing;
+        _drawing = null;
+
+        // Ein versehentlicher Klick soll die vorhandene Linie nicht löschen.
+        if (drawing is not null && drawing.Zip(drawing.Skip(1), Distance).Sum() >= MinLength)
+        {
+            State.Update(settings => settings with { CustomShape = drawing });
+        }
+    }
+
+    private static double Distance(Point a, Point b)
+    {
+        return Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+    }
+}

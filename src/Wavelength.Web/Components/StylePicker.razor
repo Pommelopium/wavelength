@@ -52,6 +52,20 @@
         {
             AspectRatio = 2, MarginPercent = 2, Detail = 44, LineWidth = 12, BarWidth = 20, BarGap = 20,
         };
+        settings = style switch
+        {
+            WaveformStyle.Dots => settings with { BarWidth = 46, BarGap = 12 },
+            WaveformStyle.StackedDots => settings with { BarWidth = 32, BarGap = 16 },
+            WaveformStyle.Echo => settings with { LineCount = 3 },
+            WaveformStyle.Skyline => settings with { Detail = 20 },
+            WaveformStyle.Ribbon => settings with { Detail = 9 },
+            WaveformStyle.Hatching => settings with { BarGap = 28 },
+            WaveformStyle.Spiral => settings with { Detail = 75, LineCount = 2 },
+            WaveformStyle.Sunburst => settings with { Detail = 26, LineWidth = 5 },
+            WaveformStyle.Heartbeat => settings with { Detail = 20 },
+            WaveformStyle.Mountains => settings with { Detail = 24, LineCount = 7 },
+            _ => settings,
+        };
         return WaveformDesigner.Render(_source, settings, State.MatchLoudness).Scene;
     }
 }

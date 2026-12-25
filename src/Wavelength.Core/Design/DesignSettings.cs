@@ -1,3 +1,5 @@
+using Wavelength.Core.Rendering;
+
 namespace Wavelength.Core.Design;
 
 public enum WaveformStyle
@@ -8,6 +10,27 @@ public enum WaveformStyle
     Organic,
     SingleSided,
     Radial,
+    Dots,
+    StackedDots,
+    Echo,
+    Skyline,
+    Ribbon,
+    Hatching,
+    Spiral,
+    Sunburst,
+    Shape,
+    Heartbeat,
+    Mountains,
+}
+
+/// <summary>Leitlinie des Stils <see cref="WaveformStyle.Shape"/>.</summary>
+public enum ShapeKind
+{
+    Heart,
+    Infinity,
+
+    /// <summary>Selbst gezeichnete Linie aus <see cref="DesignSettings.CustomShape"/>.</summary>
+    Custom,
 }
 
 public enum BackgroundMode
@@ -83,6 +106,14 @@ public sealed record DesignSettings
 
     public double RadialGapDegrees { get; init; }
 
+    /// <summary>Anzahl der Echolinien, Spiralwindungen oder Bergketten.</summary>
+    public int LineCount { get; init; } = 5;
+
+    public ShapeKind Shape { get; init; } = ShapeKind.Heart;
+
+    /// <summary>Selbst gezeichnete Leitlinie; Lage und Größe sind beliebig, sie wird eingepasst.</summary>
+    public IReadOnlyList<Point> CustomShape { get; init; } = [];
+
     public double MarginPercent { get; init; } = 5;
 
     public bool FlipHorizontal { get; init; }
@@ -90,6 +121,9 @@ public sealed record DesignSettings
     public bool FlipVertical { get; init; }
 
     public TattooSettings Tattoo { get; init; } = new();
+
+    /// <summary>Freizuhaltender Abstand zwischen Linien, außerhalb des Tattoo-Modus 0.</summary>
+    public double MinGap => Tattoo.Enabled ? Tattoo.MinGapMm * Tattoo.UnitsPerMm : 0;
 
     public double CanvasHeight => CanvasWidth / Math.Clamp(AspectRatio, 0.2, 12);
 

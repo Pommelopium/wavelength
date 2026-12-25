@@ -11,20 +11,21 @@ internal static class Baseline
     }
 
     /// <summary>Grundkreis aus kubischen Bögen von höchstens 45 Grad.</summary>
-    public static ScenePath Circular(DesignSettings settings, RadialLayout layout, double startAngle)
+    public static ScenePath Circular(DesignSettings settings, RadialLayout layout)
     {
+        var startAngle = layout.StartAngle;
         var segments = (int)Math.Ceiling(layout.SweepRadians / (Math.PI / 4));
         var step = layout.SweepRadians / segments;
         var handle = 4.0 / 3 * Math.Tan(step / 4) * layout.BaseRadius;
         var path = new PathBuilder(settings);
-        var from = PointAt(startAngle);
+        var from = layout.PointAt(startAngle, layout.BaseRadius);
         path.MoveTo(from.X, from.Y);
 
         for (var i = 0; i < segments; i++)
         {
             var angle = startAngle + i * step;
             var next = angle + step;
-            var to = PointAt(next);
+            var to = layout.PointAt(next, layout.BaseRadius);
             path.CurveTo(
                 from.X - handle * Math.Sin(angle), from.Y + handle * Math.Cos(angle),
                 to.X + handle * Math.Sin(next), to.Y - handle * Math.Cos(next),
@@ -33,12 +34,5 @@ internal static class Baseline
         }
 
         return new ScenePath(path.ToString(), false, settings.LineWidth, settings.RoundCaps);
-
-        Point PointAt(double angle)
-        {
-            return new Point(
-                layout.CenterX + layout.BaseRadius * Math.Cos(angle),
-                layout.CenterY + layout.BaseRadius * Math.Sin(angle));
-        }
     }
 }

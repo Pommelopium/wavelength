@@ -24,8 +24,60 @@ public static class StylePresets
             {
                 LineWidth = 4, Detail = 180, SmoothingPercent = 5, AspectRatio = 1,
             },
+            WaveformStyle.Dots => settings with
+            {
+                LineWidth = 2.5, BarWidth = 13, BarGap = 2,
+            },
+            WaveformStyle.StackedDots => settings with
+            {
+                BarWidth = 9, BarGap = 5,
+            },
+            WaveformStyle.Echo => settings with
+            {
+                LineWidth = 2, Detail = 90, SmoothingPercent = 35, LineCount = 5, AspectRatio = 2, Filled = false,
+            },
+            WaveformStyle.Skyline => settings with
+            {
+                Detail = 56, Symmetry = SymmetryMode.UpperOnly,
+            },
+            WaveformStyle.Ribbon => settings with
+            {
+                LineWidth = 2.5, Detail = 30, SmoothingPercent = 5, AspectRatio = 4,
+            },
+            WaveformStyle.Hatching => settings with
+            {
+                LineWidth = 2, Detail = 160, SmoothingPercent = 15, BarGap = 6,
+            },
+            WaveformStyle.Spiral => settings with
+            {
+                LineWidth = 4, Detail = 460, LineCount = 4, InnerRadiusPercent = 15, AspectRatio = 1,
+            },
+            WaveformStyle.Sunburst => settings with
+            {
+                LineWidth = 2, Detail = 72, InnerRadiusPercent = 45, AspectRatio = 1, ShowBaseline = true,
+            },
+            WaveformStyle.Shape => settings with
+            {
+                LineWidth = 4, Detail = 190, AspectRatio = 1, ShowBaseline = true,
+            },
+            WaveformStyle.Heartbeat => settings with
+            {
+                LineWidth = 3, Detail = 60, AspectRatio = 4,
+            },
+            WaveformStyle.Mountains => settings with
+            {
+                LineWidth = 2, Detail = 80, LineCount = 20, AspectRatio = 1,
+            },
             _ => settings,
         };
+    }
+
+    /// <summary>Wählt eine Leitlinie samt dazu passendem Bildformat.</summary>
+    public static DesignSettings WithShape(DesignSettings current, ShapeKind shape)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+
+        return current with { Shape = shape, AspectRatio = shape == ShapeKind.Heart ? 1 : 2 };
     }
 
     /// <summary>

@@ -21,57 +21,84 @@
         <h2>Form</h2>
         <button type="button" class="link" @onclick="State.ResetStyle">Zurücksetzen</button>
     </div>
-    @if (Style != WaveformStyle.Bars || Settings.ShowBaseline)
+    @if (Has(StyleOptions.Shape))
     {
-        <RangeField Label="Linienstärke" Min="0.5" Max="20" Step="0.1" Format="FormatLength" Value="Settings.LineWidth"
+        <ChoiceField TValue="ShapeKind" Label="Leitlinie" Options="Shapes" Value="Settings.Shape"
+                     ValueChanged="value => State.Update(s => StylePresets.WithShape(s, value))" />
+        @if (Settings.Shape == ShapeKind.Custom)
+        {
+            <ShapePad />
+        }
+    }
+    @if (Has(StyleOptions.LineWidth) || Settings.ShowBaseline)
+    {
+        <RangeField Label="@(Style == WaveformStyle.Dots ? "Kleinster Punkt" : "Linienstärke")" Min="0.5" Max="20" Step="0.1" Format="FormatLength" Value="Settings.LineWidth"
                     ValueChanged="value => State.Update(s => s with { LineWidth = value })" />
     }
     <RangeField Label="Amplitudenhöhe" Min="5" Value="Settings.AmplitudePercent"
                 ValueChanged="value => State.Update(s => s with { AmplitudePercent = value })" />
-    @if (Style == WaveformStyle.Bars)
+    @if (Has(StyleOptions.BarWidth))
     {
-        <RangeField Label="Balkenbreite" Min="1" Max="50" Step="0.5" Format="FormatLength" Value="Settings.BarWidth"
+        <RangeField Label="@(IsDotted ? "Punktgröße" : "Balkenbreite")" Min="@(IsDotted ? 4 : 1)" Max="50" Step="0.5" Format="FormatLength" Value="Settings.BarWidth"
                     ValueChanged="value => State.Update(s => s with { BarWidth = value })" />
-        <RangeField Label="Balkenabstand" Min="1" Max="50" Step="0.5" Format="FormatLength" Value="Settings.BarGap"
+    }
+    @if (Has(StyleOptions.BarGap))
+    {
+        <RangeField Label="@GapLabel" Min="@(Style == WaveformStyle.Bars ? 1 : 2)" Max="50" Step="0.5" Format="FormatLength" Value="Settings.BarGap"
                     ValueChanged="value => State.Update(s => s with { BarGap = value })" />
     }
-    else
+    @if (Has(StyleOptions.LineCount))
     {
-        <RangeField Label="Detailgrad" Min="10" Max="800" Step="2" Format="@(value => $"{value:0} Amplituden")" Value="Settings.Detail"
+        var (label, min, max) = LineCountRange;
+        <RangeField Label="@label" Min="min" Max="max" Format="@(value => $"{value:0}")" Value="Settings.LineCount"
+                    ValueChanged="value => State.Update(s => s with { LineCount = (int)value })" />
+    }
+    @if (Has(StyleOptions.Detail))
+    {
+        <RangeField Label="@(Style == WaveformStyle.Mountains ? "Detailgrad je Bergkette" : "Detailgrad")" Min="10" Max="@(Style == WaveformStyle.Mountains ? 200 : 800)" Step="2" Format="@(value => $"{value:0} Amplituden")" Value="Settings.Detail"
                     ValueChanged="value => State.Update(s => s with { Detail = (int)value })" />
     }
     <RangeField Label="Glättung" Value="Settings.SmoothingPercent"
                 ValueChanged="value => State.Update(s => s with { SmoothingPercent = value })" />
     @if (State.Result is not null)
     {
-        <p class="hint">Dargestellt werden @State.Result.PointCount Amplituden@(Style == WaveformStyle.Bars ? ", abhängig von Breite und Abstand." : ".")</p>
+        <p class="hint">Dargestellt werden @State.Result.PointCount Amplituden@(Has(StyleOptions.BarWidth) ? ", abhängig von Breite und Abstand." : ".")</p>
     }
 
-    @if (Style == WaveformStyle.Radial)
+    @if (Has(StyleOptions.InnerRadius))
     {
         <RangeField Label="Innenradius" Min="10" Max="90" Value="Settings.InnerRadiusPercent"
                     ValueChanged="value => State.Update(s => s with { InnerRadiusPercent = value })" />
+    }
+    @if (Has(StyleOptions.RadialDirection))
+    {
         <ChoiceField TValue="RadialDirection" Label="Ausschläge zeigen" Options="Directions" Value="Settings.RadialDirection"
                      ValueChanged="value => State.Update(s => s with { RadialDirection = value })" />
+    }
+    @if (Has(StyleOptions.RadialGap))
+    {
         <RangeField Label="Öffnung zwischen Anfang und Ende" Max="180" Format="@(value => $"{value:0}°")" Value="Settings.RadialGapDegrees"
                     ValueChanged="value => State.Update(s => s with { RadialGapDegrees = value })" />
     }
-    else if (Style != WaveformStyle.SingleSided)
+    @if (Has(StyleOptions.Symmetry))
     {
-        <ChoiceField TValue="SymmetryMode" Label="Symmetrie" Options="Symmetries" Value="Settings.Symmetry"
+        <ChoiceField TValue="SymmetryMode" Label="Symmetrie" Options="@(Has(StyleOptions.Shape) ? ShapeSides : Symmetries)" Value="Settings.Symmetry"
                      ValueChanged="value => State.Update(s => s with { Symmetry = value })" />
     }
 
-    @if (Style is WaveformStyle.Classic or WaveformStyle.Organic or WaveformStyle.SingleSided)
+    @if (Has(StyleOptions.Filled))
     {
         <ToggleField Label="Fläche füllen" Value="Settings.Filled" ValueChanged="value => State.Update(s => s with { Filled = value })" />
     }
-    else
+    @if (Has(StyleOptions.RoundCaps))
     {
-        <ToggleField Label="Abgerundete Enden" Value="Settings.RoundCaps" ValueChanged="value => State.Update(s => s with { RoundCaps = value })" />
+        <ToggleField Label="@(Style == WaveformStyle.StackedDots ? "Runde Punkte" : "Abgerundete Enden")" Value="Settings.RoundCaps" ValueChanged="value => State.Update(s => s with { RoundCaps = value })" />
     }
-    <ToggleField Label="@(Style == WaveformStyle.Radial ? "Grundkreis anzeigen" : "Grundlinie anzeigen")" Value="Settings.ShowBaseline"
-                 ValueChanged="value => State.Update(s => s with { ShowBaseline = value })" />
+    @if (Has(StyleOptions.Baseline))
+    {
+        <ToggleField Label="@BaselineLabel" Value="Settings.ShowBaseline"
+                     ValueChanged="value => State.Update(s => s with { ShowBaseline = value })" />
+    }
 </section>
 
 <section class="panel">
@@ -99,6 +126,21 @@
         (SymmetryMode.LowerOnly, "Nur unten"),
     ];
 
+    private static readonly (SymmetryMode, string)[] ShapeSides =
+    [
+        (SymmetryMode.Mirrored, "Beide Seiten"),
+        (SymmetryMode.Natural, "Wie gemessen"),
+        (SymmetryMode.UpperOnly, "Nur links der Linie"),
+        (SymmetryMode.LowerOnly, "Nur rechts der Linie"),
+    ];
+
+    private static readonly (ShapeKind, string)[] Shapes =
+    [
+        (ShapeKind.Heart, "Herz"),
+        (ShapeKind.Infinity, "Unendlich"),
+        (ShapeKind.Custom, "Selbst zeichnen"),
+    ];
+
     private static readonly (RadialDirection, string)[] Directions =
     [
         (RadialDirection.Outward, "Außen"),
@@ -116,6 +158,53 @@
     private WaveformStyle Style => State.Settings.Style;
 
     private bool Tattoo => State.Settings.Tattoo.Enabled;
+
+    private bool IsDotted => Style is WaveformStyle.Dots or WaveformStyle.StackedDots;
+
+    private string GapLabel
+    {
+        get
+        {
+            return Style switch
+            {
+                WaveformStyle.Hatching => "Schraffurabstand",
+                WaveformStyle.Bars => "Balkenabstand",
+                _ => "Punktabstand",
+            };
+        }
+    }
+
+    private string BaselineLabel
+    {
+        get
+        {
+            return Style switch
+            {
+                WaveformStyle.Radial or WaveformStyle.Sunburst => "Grundkreis anzeigen",
+                WaveformStyle.Spiral => "Spirallinie anzeigen",
+                WaveformStyle.Shape => "Leitlinie anzeigen",
+                _ => "Grundlinie anzeigen",
+            };
+        }
+    }
+
+    private (string Label, double Min, double Max) LineCountRange
+    {
+        get
+        {
+            return Style switch
+            {
+                WaveformStyle.Spiral => ("Windungen", 1, 10),
+                WaveformStyle.Mountains => ("Bergketten", 3, 50),
+                _ => ("Echolinien je Seite", 1, 15),
+            };
+        }
+    }
+
+    private bool Has(StyleOptions option)
+    {
+        return Style.Options().HasFlag(option);
+    }
 
     private string FormatLength(double value)
     {

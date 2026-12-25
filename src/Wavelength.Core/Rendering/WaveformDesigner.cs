@@ -19,6 +19,17 @@ public static class WaveformDesigner
         [WaveformStyle.Organic] = new ContourRenderer(curved: true, singleSided: false),
         [WaveformStyle.SingleSided] = new ContourRenderer(curved: true, singleSided: true),
         [WaveformStyle.Radial] = new RadialRenderer(),
+        [WaveformStyle.Dots] = new DotsRenderer(),
+        [WaveformStyle.StackedDots] = new StackedDotsRenderer(),
+        [WaveformStyle.Echo] = new EchoRenderer(),
+        [WaveformStyle.Skyline] = new SkylineRenderer(),
+        [WaveformStyle.Ribbon] = new RibbonRenderer(),
+        [WaveformStyle.Hatching] = new HatchingRenderer(),
+        [WaveformStyle.Spiral] = new SpiralRenderer(),
+        [WaveformStyle.Sunburst] = new SunburstRenderer(),
+        [WaveformStyle.Shape] = new ShapeRenderer(),
+        [WaveformStyle.Heartbeat] = new HeartbeatRenderer(),
+        [WaveformStyle.Mountains] = new MountainsRenderer(),
     };
 
     public static DesignResult Render(
@@ -34,7 +45,7 @@ public static class WaveformDesigner
         }
 
         var effective = TattooOptimizer.Apply(settings);
-        var renderer = Renderers[effective.Style];
+        var renderer = RendererFor(effective.Style);
         var frame = Frame.For(effective);
         var pointCount = renderer.GetPointCount(effective, frame);
         var series = SeriesSampler.Sample(clips, pointCount, effective.SmoothingPercent, matchLoudness);
@@ -46,5 +57,10 @@ public static class WaveformDesigner
             renderer.Render(series, effective, frame));
 
         return new DesignResult(scene, effective, series.Count);
+    }
+
+    internal static IWaveformRenderer RendererFor(WaveformStyle style)
+    {
+        return Renderers[style];
     }
 }
